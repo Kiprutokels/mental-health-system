@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Our Therapists | PsychCare</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">PsychCare</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="therapists.html" class="active">Therapists</a>
+            <a href="book.html">Book Appointment</a>
+            <a href="appointments.html">My Appointments</a>
+            <div id="userSection"></div>
+        </nav>
+    </header>
+
+    <main class="container" style="padding: 40px 20px;">
+        <h2>Our Professional Therapists</h2>
+        <p class="muted">Meet our team of licensed mental health professionals ready to support you.</p>
+
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Loading therapists...</p>
+        </div>
+
+        <div id="therapist-grid" class="therapist-grid hidden"></div>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2025 PsychCare. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        const API_URL = '/api';
+
+        async function checkAuth() {
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    credentials: 'include'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    displayUserInfo(data.user);
+                } else {
+                    displayGuestInfo();
+                }
+            } catch (error) {
+                console.error('Auth check error:', error);
+                displayGuestInfo();
+            }
+        }
+
+        function displayUserInfo(user) {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="user-info">
+                    <span class="user-name">👤 ${user.name}</span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </div>
+            `;
+        }
+
+        function displayGuestInfo() {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="auth-links">
+                    <a href="login.html">Login</a>
+                    <a href="register.html">Register</a>
+                </div>
+            `;
+        }
+
+        async function logout() {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                window.location.href = 'index.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        async function loadTherapists() {
+            try {
+                const response = await fetch(`${API_URL}/appointments/therapists`);
+                const therapists = await response.json();
+
+                document.getElementById('loading').classList.add('hidden');
+                
+                const grid = document.getElementById('therapist-grid');
+                grid.classList.remove('hidden');
+                grid.innerHTML = therapists.map(t => createTherapistCard(t)).join('');
+            } catch (error) {
+                console.error('Error loading therapists:', error);
+                document.getElementById('loading').innerHTML = '<p style="color: var(--error);">Failed to load therapists</p>';
+            }
+        }
+
+        function createTherapistCard(therapist) {
+            const days = therapist.available_days ? therapist.available_days.split(',').join(', ') : 'To be announced';
+            
+            return `
+                <div class="therapist-card">
+                    <img src="${therapist.image_url || 'https://via.placeholder.com/120'}" alt="${therapist.name}" />
+                    <h3>${therapist.name}</h3>
+                    <div class="specialty">${therapist.specialty}</div>
+                    <p class="bio">${therapist.bio || 'Experienced mental health professional.'}</p>
+                    <div class="availability">
+                        <strong>Available:</strong> ${days}
+                    </div>
+                    <a href="book.html" class="btn btn-primary" style="margin-top: 15px; display: inline-block; width: 100%;">Book Session</a>
+                </div>
+            `;
+        }
+
+        // Initialize
+        checkAuth();
+        loadTherapists();
+    </script>
+</body>
+</html>

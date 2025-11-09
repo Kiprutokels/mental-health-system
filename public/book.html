@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Book Appointment | PsychCare</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">PsychCare</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="therapists.html">Therapists</a>
+            <a href="book.html" class="active">Book Appointment</a>
+            <a href="appointments.html">My Appointments</a>
+            <div id="userSection"></div>
+        </nav>
+    </header>
+
+    <div class="form-container" style="max-width: 700px;">
+        <h2>Book an Appointment</h2>
+        
+        <div id="message" class="message hidden"></div>
+
+        <form id="bookingForm">
+            <div class="form-section">
+                <h3>Personal Information</h3>
+                <label for="patientName">Full Name *</label>
+                <input type="text" id="patientName" name="patientName" required placeholder="Enter your full name" />
+
+                <label for="phone">Phone Number *</label>
+                <input type="tel" id="phone" name="phone" required placeholder="+254 700 000000" />
+            </div>
+
+            <div class="form-section">
+                <h3>Session Details</h3>
+                <label for="therapist">Select Therapist *</label>
+                <select id="therapist" name="therapist" required>
+                    <option value="">-- Loading therapists --</option>
+                </select>
+
+                <label for="appointmentDate">Preferred Date & Time *</label>
+                <input type="datetime-local" id="appointmentDate" name="appointmentDate" required />
+            </div>
+
+            <div class="form-section">
+                <h3>Additional Notes (Optional)</h3>
+                <textarea id="notes" name="notes" placeholder="Anything you'd like your therapist to know..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Book Session</button>
+        </form>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2025 PsychCare. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        const API_URL = '/api';
+        let therapists = [];
+
+        // Check authentication
+        async function checkAuth() {
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    credentials: 'include'
+                });
+
+                if (!response.ok) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                const data = await response.json();
+                displayUserInfo(data.user);
+            } catch (error) {
+                console.error('Auth check error:', error);
+                window.location.href = 'login.html';
+            }
+        }
+
+        function displayUserInfo(user) {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="user-info">
+                    <span class="user-name">👤 ${user.name}</span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </div>
+            `;
+        }
+
+        async function logout() {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                window.location.href = 'index.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        // Load therapists
+        async function loadTherapists() {
+            try {
+                const response = await fetch(`${API_URL}/appointments/therapists`);
+                therapists = await response.json();
+
+                const select = document.getElementById('therapist');
+                select.innerHTML = '<option value="">-- Choose Therapist --</option>' +
+                    therapists.map(t => `<option value="${t.id}">${t.name} - ${t.specialty}</option>`).join('');
+            } catch (error) {
+                console.error('Error loading therapists:', error);
+                showMessage('Failed to load therapists', 'error');
+            }
+        }
+
+        // Set minimum date to today
+        function setMinDate() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('appointmentDate').min = now.toISOString().slice(0, 16);
+        }
+
+        // Handle form submission
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const therapistId = document.getElementById('therapist').value;
+            const therapist = therapists.find(t => t.id == therapistId);
+            
+            const formData = {
+                therapistId: parseInt(therapistId),
+                therapistName: therapist.name,
+                patientName: document.getElementById('patientName').value.trim(),
+                phone: document.getElementById('phone').value.trim(),
+                appointmentDate: document.getElementById('appointmentDate').value,
+                notes: document.getElementById('notes').value.trim()
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/appointments`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('✅ Your session is booked! We\'ll send you a confirmation shortly.', 'success');
+                    document.getElementById('bookingForm').reset();
+                    setTimeout(() => {
+                        window.location.href = 'appointments.html';
+                    }, 2000);
+                } else {
+                    showMessage(data.error || 'Booking failed', 'error');
+                }
+            } catch (error) {
+                console.error('Booking error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            }
+        });
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type}`;
+            messageEl.classList.remove('hidden');
+
+            if (type === 'success') {
+                setTimeout(() => {
+                    messageEl.classList.add('hidden');
+                }, 4000);
+            }
+        }
+
+        // Initialize
+        checkAuth();
+        loadTherapists();
+        setMinDate();
+    </script>
+</body>
+</html>

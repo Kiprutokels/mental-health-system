@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PsychCare | Online Psychiatric Support System</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">PsychCare</div>
+        <nav>
+            <a href="index.html" class="active">Home</a>
+            <a href="therapists.html">Therapists</a>
+            <a href="book.html">Book Appointment</a>
+            <a href="appointments.html">My Appointments</a>
+            <div id="userSection"></div>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Your mental well-being matters</h1>
+            <p>Our Online Psychiatric Support System provides secure access to licensed professionals, confidential appointments, and continuous care — anytime, anywhere.</p>
+            <a href="book.html" class="cta-btn">Book an Appointment</a>
+        </div>
+    </section>
+
+    <section class="section about">
+        <h2>About Mental Health</h2>
+        <p>Mental health affects how individuals think, feel, and behave. It influences stress management, decision-making, relationships, and overall quality of life. Despite its importance, many people face stigma, discrimination, and limited access to timely psychiatric care.</p>
+    </section>
+
+    <section class="section why">
+        <h2>Why Online Therapy?</h2>
+        <ul>
+            <li>🔒 Confidential and stigma-free consultations</li>
+            <li>📅 Flexible scheduling without travel</li>
+            <li>💚 Improved continuity of care</li>
+            <li>🏠 Comfort of receiving support from any location</li>
+            <li>⚡ Reduced waiting times and logistical barriers</li>
+        </ul>
+    </section>
+
+    <section class="section how">
+        <h2>How It Works</h2>
+        <ol>
+            <li><strong>Select</strong> a qualified therapist from our network</li>
+            <li><strong>Schedule</strong> an appointment at your convenience</li>
+            <li><strong>Attend</strong> your virtual session securely</li>
+            <li><strong>Follow-up</strong> for continued support and progress</li>
+        </ol>
+    </section>
+
+    <section class="section services">
+        <h2>Our Services</h2>
+        <div class="service-list">
+            <div class="service-card">🩺 Psychiatric Consultations</div>
+            <div class="service-card">💬 Therapy & Counseling</div>
+            <div class="service-card">🔄 Follow-Up Appointments</div>
+            <div class="service-card">🌐 Remote Support Sessions</div>
+        </div>
+    </section>
+
+    <section class="section confidentiality">
+        <h2>Confidentiality & Data Protection</h2>
+        <p>All patient information and appointment details are handled with strict confidentiality in compliance with healthcare privacy regulations. Your privacy and security are our top priorities.</p>
+    </section>
+
+    <div class="emergency">
+        <p><strong>⚠️ Emergency Notice:</strong> This platform is not for crisis or emergency situations. If you are in immediate danger or experiencing a severe mental health crisis, please contact your nearest emergency service (911, 999, or local emergency number) or visit the nearest healthcare facility immediately.</p>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2025 PsychCare. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        const API_URL = '/api';
+
+        async function checkAuth() {
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    credentials: 'include'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    displayUserInfo(data.user);
+                } else {
+                    displayGuestInfo();
+                }
+            } catch (error) {
+                console.error('Auth check error:', error);
+                displayGuestInfo();
+            }
+        }
+
+        function displayUserInfo(user) {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="user-info">
+                    <span class="user-name">👤 ${user.name}</span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </div>
+            `;
+        }
+
+        function displayGuestInfo() {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="auth-links">
+                    <a href="login.html">Login</a>
+                    <a href="register.html">Register</a>
+                </div>
+            `;
+        }
+
+        async function logout() {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                location.reload();
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        // Initialize
+        checkAuth();
+    </script>
+</body>
+</html>

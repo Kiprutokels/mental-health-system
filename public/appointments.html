@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Appointments | PsychCare</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">PsychCare</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="therapists.html">Therapists</a>
+            <a href="book.html">Book Appointment</a>
+            <a href="appointments.html" class="active">My Appointments</a>
+            <div id="userSection"></div>
+        </nav>
+    </header>
+
+    <main class="container" style="padding: 40px 20px;">
+        <h2>Your Appointments</h2>
+        <p class="muted">Manage your upcoming and past appointments. Note: Cancellations must be made at least 24 hours in advance.</p>
+
+        <div id="message" class="message hidden"></div>
+        
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Loading appointments...</p>
+        </div>
+
+        <div id="appointments-container" class="appointment-list hidden"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+            <h3>No Appointments Yet</h3>
+            <p>You haven't booked any appointments. Start your mental health journey today!</p>
+            <a href="book.html" class="cta-btn" style="margin-top: 20px;">Book Your First Appointment</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2025 PsychCare. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        const API_URL = '/api';
+
+        async function checkAuth() {
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    credentials: 'include'
+                });
+
+                if (!response.ok) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                const data = await response.json();
+                displayUserInfo(data.user);
+            } catch (error) {
+                console.error('Auth check error:', error);
+                window.location.href = 'login.html';
+            }
+        }
+
+        function displayUserInfo(user) {
+            const userSection = document.getElementById('userSection');
+            userSection.innerHTML = `
+                <div class="user-info">
+                    <span class="user-name">👤 ${user.name}</span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </div>
+            `;
+        }
+
+        async function logout() {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                window.location.href = 'index.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch(`${API_URL}/appointments/my-appointments`, {
+                    credentials: 'include'
+                });
+
+                const appointments = await response.json();
+
+                document.getElementById('loading').classList.add('hidden');
+
+                if (appointments.length === 0) {
+                    document.getElementById('empty-state').classList.remove('hidden');
+                    return;
+                }
+
+                const container = document.getElementById('appointments-container');
+                container.classList.remove('hidden');
+                container.innerHTML = appointments.map(apt => createAppointmentCard(apt)).join('');
+            } catch (error) {
+                console.error('Error loading appointments:', error);
+                document.getElementById('loading').classList.add('hidden');
+                showMessage('Failed to load appointments', 'error');
+            }
+        }
+
+        function createAppointmentCard(apt) {
+            const date = new Date(apt.appointment_date);
+            const now = new Date();
+            const canCancel = apt.status === 'pending' && (date - now) / (1000 * 60 * 60) >= 24;
+
+            return `
+                <div class="appointment-card ${apt.status === 'cancelled' ? 'cancelled' : ''}">
+                    <div class="appointment-info">
+                        <h3>Session with ${apt.therapist_name}</h3>
+                        <div class="appointment-detail">
+                            <strong>📅 Date:</strong> ${formatDate(date)}
+                        </div>
+                        <div class="appointment-detail">
+                            <strong>⏰ Time:</strong> ${formatTime(date)}
+                        </div>
+                        <div class="appointment-detail">
+                            <strong>🏥 Specialty:</strong> ${apt.specialty || 'General'}
+                        </div>
+                        <div class="appointment-detail">
+                            <strong>📞 Phone:</strong> ${apt.phone}
+                        </div>
+                        ${apt.notes ? `<div class="appointment-detail"><strong>📝 Notes:</strong> ${apt.notes}</div>` : ''}
+                        <div style="margin-top: 10px;">
+                            <span class="status-badge ${apt.status}">${apt.status.toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <div class="appointment-actions">
+                        ${canCancel ? `<button onclick="cancelAppointment(${apt.id})" class="btn btn-danger">Cancel</button>` : ''}
+                        ${apt.status === 'cancelled' ? '<span style="color: var(--error); font-weight: 600;">Cancelled</span>' : ''}
+                        ${!canCancel && apt.status !== 'cancelled' ? '<span style="color: var(--muted); font-size: 0.85rem;">Cannot cancel<br/>(< 24hrs)</span>' : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function cancelAppointment(id) {
+            if (!confirm('Are you sure you want to cancel this appointment?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/appointments/${id}/cancel`, {
+                    method: 'PATCH',
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('Appointment cancelled successfully', 'success');
+                    loadAppointments();
+                } else {
+                    showMessage(data.error || 'Failed to cancel appointment', 'error');
+                }
+            } catch (error) {
+                console.error('Cancel error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            }
+        }
+
+        function formatDate(date) {
+            return date.toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            });
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+        }
+                function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type}`;
+            messageEl.classList.remove('hidden');
+
+            setTimeout(() => {
+                messageEl.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Initialize
+        checkAuth();
+        loadAppointments();
+    </script>
+</body>
+</html>
